@@ -6,355 +6,254 @@
 #include <cmath>
 #include <algorithm>
 #include <string>
+#include <numeric> // Required for std::accumulate
+#include <charconv>
+#include <sstream>
+#include <fstream>
+#include <filesystem>
+#include <unordered_set>
+#include <climits>
+#include <chrono>
+#include <queue>
 
-// ========================================
-// PROVIDED DATA STRUCTURES
-// ========================================
+using namespace std;
 
-struct Point2D {
-    double x;
-    double y;
-};
+    // todo come back
+    // 2 hash tables we store the character and a vectro of indexes then we compare the structure  with indexes if it matches it true
+    bool isIsomorphic(string s, string t) {
+        unordered_map<char, string> hash_s, hash_t;
+        hash_s.reserve(s.size()); 
+        hash_t.reserve(t.size()); 
 
-struct Obstacle {
-    int id;
-    Point2D position;
-    double timestamp;
-};
+        for(size_t i = 0; i< s.size(); ++i){
+            hash_s[s[i]] += to_string(i);
+            hash_t[t[i]] += to_string(i);
+        }
 
-// ========================================
-// YOUR IMPLEMENTATION
-// ========================================
-
-class ObstacleMonitor {
-   
-    
-public:
-    ObstacleMonitor(double safety_radius, double timeout) : safety_radius_{safety_radius},timeout_{timeout} {
-        // TODO
-    }
-
-    void updateObstacle(const Obstacle& obs) {
-        auto it = obs_list.find(obs.id);
-        if (it != obs_list.end()) {
-            if (it->second.timestamp <= obs.timestamp ){
-                it->second = obs;
+        for(size_t i = 0; i< s.size(); ++i){
+            if(hash_s[s[i]] != hash_t[t[i]]){
+                return false;
             }
         }
-        else{
-            obs_list.insert({obs.id, obs});
+        return true;
+
+    }
+    // hashmap with <string, int> loop through add the string and index to 2 hashtables then loop through first list and if the key exists in both hashes 
+    // and its index sum is less then current min then clear the list and add the new min
+    vector<string> findRestaurant(vector<string>& list1, vector<string>& list2) {
+        int n = list1.size(), m = list2.size();
+        if (m > n){ // switch inputs so that list1 is longer
+            return findRestaurant(list2,list1);
         }
+
+        unordered_map<string, int> hash1;
+        hash1.reserve(n);
+
+        for (size_t i = 0; i < n;++i){
+            hash1.emplace(list1[i], i);
+
+        }
+        int min_index = INT_MAX;
+        vector<string> result;
+        result.reserve(m);
+        for (size_t i = 0; i < m;++i){
+            auto it = hash1.find(list2[i]);
+            if(it!= hash1.end()){
+                int sum = i + it->second;
+                if (sum < min_index){
+                    result.clear();
+                    result.push_back(it->first);
+                    min_index = sum;
+                }
+                else if ( sum == min_index) {
+                    result.push_back(it->first);
+                }
+            }
+
+        }
+        return result;
+    }
+    // use a hash map to loop through the string and store the count in each chacter then loop throug hand return the index with the key == 1
+    int firstUniqChar(string s) {
+        array<int,26> count{};
+
+        int n = s.size();
         
+        for (const auto& i: s){
+            count[ i - 'a']+=1; 
+        }
+
+        for (size_t i = 0; i < n; ++i){
+            if (count[ s[i] - 'a'] == 1){
+                return i;
+            }
+        }
+        return -1;
+
+
+    }
+    // store the shorter array in a hashmap with the number as key and the value is the count
+    // then loop through the second array and add it if its in the hash and sub the count when added so we can add dupes
+    vector<int> intersect(vector<int>& nums1, vector<int>& nums2) {
+        int n= nums1.size(), m= nums2.size();
+        if (n < m ){
+            return intersect(nums2,nums1);
+        }
+        unordered_map<int, int> hash;
+        hash.reserve(n);
+
+        for (const auto& i : nums1){
+            ++hash[i];
+        }
+
+        vector<int> result;
+        result.reserve(m);
+
+        for (size_t i = 0; i< m; ++i){
+            auto it = hash.find(nums2[i]);
+
+            if (it != hash.end() && it->second > 0) {
+                result.push_back(it->first);
+                --it->second;
+            }
+        }
+
+        return result;
         
     }
+    // 1store the number and a vector of idx in a hash map then loop through each key check if theres any numbers that satisfy it
+    //2sliding window but that would be O(k*n)
+    // 3use hash to store the last seen number and idx and check if it sovles the cond all in 1 loop
+    // hash set and sliding window
+    bool containsNearbyDuplicate(vector<int>& nums, int k) {
+        unordered_set<int> hash;        
+        int n = nums.size();
+        hash.reserve(k);
+        if (k == 0) {
+            return false;
+        }
 
-    void removeObstacle(int id) {
+        for(size_t i = 0; i < n; ++i ){
+            if (hash.count(nums[i]) > 0) {
+                return true;
+            }
+            if(hash.size() >= k){
+                hash.erase(nums[i-k]);
+            }
 
-        obs_list.erase(id);
+            hash.insert(nums[i]);
+
+        }
+
+        
+        return false;
+    } 
+
+    // use a hashmap to store the message and the next possible time stamp and check if its good
+    class Logger {
+    queue<pair<int, string>> q; // Expiry time and message
+    unordered_set<string> hash; // Active messages
+    public:
+        Logger() {
             
+        }
         
-       
-    }
-
-    std::optional<int> closestBlockingObstacle(
-        const Point2D& start,
-        const Point2D& end,
-        double current_time) const
-    {
-        double min_obs = std::numeric_limits<double>::infinity();
-        int min_id = 0;
-        for (const auto&  [id, obs] : obs_list){
-            if (current_time - obs.timestamp <= timeout_ && current_time - obs.timestamp >= 0) {
-                // std::cout << id << "  22 " << obs.timestamp << "   " << obs.position.x << "   " << obs.position.y << std::endl;
-                
-                Point2D s_e, s_obs, e_obs;
-                s_e.x = end.x - start.x;
-                s_e.y = end.y - start.y;
-                s_obs.x = obs.position.x - start.x;
-                s_obs.y = obs.position.y - start.y;
-                e_obs.x = obs.position.x - end.x;
-                e_obs.y = obs.position.y - end.y;
-                double num ;
-                double denom;
-
-                double height = std::numeric_limits<double>::infinity();
-
-                double dot_1 = (s_e.x * s_obs.x + s_e.x * s_obs.x);
-                double dot_2 = (s_e.x * e_obs.x + s_e.x * e_obs.x);
-
-
-                if (s_e.x == 0 && s_e.y == 0) {
-                    height = std::hypot(s_obs.x, s_obs.y);
-
-                }
-                else if (dot_1 <= 0) {
-            // Closest point is START
-                height = std::hypot(s_obs.x, s_obs.y);
+        bool shouldPrintMessage(int timestamp, string message) {
+            while(!q.empty() && q.front().first <= timestamp){
+                hash.erase(q.front().second);
+                q.pop();
             }
-            else if (dot_2 >= 0) {
-                // Closest point is END
-                height = std::hypot(e_obs.x, e_obs.y);
-                }       
-                else{
-                     
-                   
 
-                     num = s_e.y * s_obs.x - s_e.x * s_obs.y;
-                     denom = std::hypot(s_e.x, s_e.y);
 
-                     height = std::abs(num/denom);
+            auto [it, insert] = hash.emplace(message);
 
-                std::cout << id << "   " << obs.timestamp << "   " << obs.position.x << "   " << obs.position.y  << "   " << dot_1 << "   " << dot_2  << "   " << height << std::endl;
-                    
-                }
+            if (insert) { // when key does not exist
+                q.push({timestamp+10, message});
 
+                return true;
+            }
+            else{
+                return false;
+            }
+        }
+    };
+
+    // they gave me the answer, but sort string add to hash map with index then the result is the individual groups
+    vector<vector<string>> groupAnagrams2(vector<string>& strs) {
+        unordered_map<string, vector<string>> hash;
+        hash.reserve(strs.size());
+
+        for (const auto& i: strs){
+            string anagram = i;
+
+            sort(anagram.begin(), anagram.end());
+
+            hash[move(anagram)].push_back(i); // move to avoid deep copy
+        }
+        vector<vector<string>> result;
+        result.reserve(hash.size());
+
+        for(auto& [k,v] : hash){
+            result.push_back(move(v)); // move to avoid deep copy
             
-                if (height <= safety_radius_){
-                    if (height == min_obs && id < min_id) {
-                        
-                        min_obs = height;
-                        min_id = id;
-                    }
-                    else if (height < min_obs) {
-                        min_obs = height;
-                        min_id = id;
-                    }
+        }
+        return result;
+        
+    }
 
-                }
+    // instead of sortign add them to a freq array 
+    vector<vector<string>> groupAnagrams(vector<string>& strs) {
+        int n = strs.size();
+        unordered_map<string, int> hash;
+        vector<vector<string>> result;
 
+        hash.reserve(n);
+        string anagram(26, '\0');
+
+        for ( auto& s: strs){
+            fill(anagram.begin(), anagram.end(), '\0');
+
+            for(const auto& c: s){
+                ++anagram[c-'a'];
+            }
+
+            auto [it, insert] = hash.try_emplace(anagram, result.size());
+
+            if(insert){
+                result.emplace_back(1,move(s));
+            }
+            else{
+                result[it->second].push_back(move(s));
             }
         }
 
-        if (min_obs != std::numeric_limits<double>::infinity()){
-            return min_id;
-        }
-        return std::nullopt;
+
+        
+        return result;
+        
     }
-
-private:
-    std::unordered_map<int,Obstacle> obs_list;
-    double safety_radius_, timeout_;
-};
-
-// ========================================
-// TEST FRAMEWORK - DO NOT MODIFY
-// ========================================
-
-int passed = 0;
-int total = 0;
-
-void check(
-    const std::string& name,
-    std::optional<int> actual,
-    std::optional<int> expected)
-{
-    total++;
-
-    if (actual == expected) {
-        passed++;
-        std::cout << "[PASS] " << name << "\n";
-    } else {
-        std::cout << "[FAIL] " << name
-                  << " | Expected: ";
-
-        if (expected)
-            std::cout << *expected;
-        else
-            std::cout << "nullopt";
-
-        std::cout << " | Got: ";
-
-        if (actual)
-            std::cout << *actual;
-        else
-            std::cout << "nullopt";
-
-        std::cout << "\n";
-    }
-}
-
-// ========================================
-// TEST CASES
-// ========================================
-
 int main() {
 
-    const Point2D start{0.0, 0.0};
-    const Point2D end{10.0, 0.0};
+    // string s = "egg";
+    // string t = "add";
+    // string s = "leetcode";
+    // cout << "reuslt\n"  << boolalpha<< ans <<endl;
+    vector<string> strs = {"eat", "tea", "tan", "ate", "nat", "bat"};
 
-    // TEST 1: Empty monitor
-    {
-        ObstacleMonitor monitor(1.0, 3.0);
+    vector<vector<string>>  ans = groupAnagrams(strs);
+    // cout << "reuslt\n"  << boolalpha<< ans <<endl;
 
-        check("Empty monitor",
-              monitor.closestBlockingObstacle(
-                  start, end, 12.0),
-              std::nullopt);
+    cout << "reuslt\n" <<endl;
+
+    for (const auto& i : ans){
+        for (const auto& j : i){
+            cout << j << "  ";
+        }
+        cout <<"\n";
     }
 
-    // TESTS 2-6: Updates, expiry, and removal
-    {
-        ObstacleMonitor monitor(1.0, 3.0);
 
-        monitor.updateObstacle(
-            {101, {4.0, 0.5}, 10.0});
 
-        monitor.updateObstacle(
-            {102, {7.0, 2.0}, 11.0});
-
-        monitor.updateObstacle(
-            {103, {9.0, 0.3}, 8.0});
-
-        check("Initial observations",
-              monitor.closestBlockingObstacle(
-                  start, end, 12.0),
-              101);
-
-        // Move obstacle 102 closer
-        monitor.updateObstacle(
-            {102, {7.0, 0.2}, 12.0});
-
-        check("Obstacle updated",
-              monitor.closestBlockingObstacle(
-                  start, end, 12.0),
-              102);
-              
-        // Older observation should be ignored
-        monitor.updateObstacle(
-            {102, {7.0, 2.0}, 11.0});
-
-        check("Ignore older observation",
-              monitor.closestBlockingObstacle(
-                  start, end, 12.0),
-              102);
-
-        monitor.removeObstacle(102);
-
-        check("Remove obstacle",
-              monitor.closestBlockingObstacle(
-                  start, end, 12.0),
-              101);
-
-        check("Exactly at timeout",
-              monitor.closestBlockingObstacle(
-                  start, end, 13.0),
-              101);
-
-        check("Expired observations",
-              monitor.closestBlockingObstacle(
-                  start, end, 13.01),
-              std::nullopt);
-    }
-
-    // TEST 8: Exactly at safety radius
-    {
-        ObstacleMonitor monitor(1.0, 3.0);
-
-        monitor.updateObstacle(
-            {201, {5.0, 1.0}, 20.0});
-
-        check("Safety radius boundary",
-              monitor.closestBlockingObstacle(
-                  start, end, 20.0),
-              201);
-    }
-
-    // TEST 9: Obstacle beyond path endpoint
-    {
-        ObstacleMonitor monitor(1.0, 3.0);
-
-        monitor.updateObstacle(
-            {202, {12.0, 0.0}, 20.0});
-
-        check("Beyond segment endpoint",
-              monitor.closestBlockingObstacle(
-                  start, end, 20.0),
-              std::nullopt);
-    }
-
-    // TEST 10: Zero-length path
-    {
-        ObstacleMonitor monitor(1.0, 3.0);
-
-        monitor.updateObstacle(
-            {301, {2.6, 2.0}, 20.0});
-
-        check("Zero-length segment",
-              monitor.closestBlockingObstacle(
-                  {2.0, 2.0},
-                  {2.0, 2.0},
-                  20.0),
-              301);
-    }
-
-    // TEST 11: Equal distances
-    {
-        ObstacleMonitor monitor(1.0, 3.0);
-
-        monitor.updateObstacle(
-            {9, {4.0, 0.5}, 20.0});
-
-        monitor.updateObstacle(
-            {3, {6.0, -0.5}, 20.0});
-
-        check("Tie breaking",
-              monitor.closestBlockingObstacle(
-                  start, end, 20.0),
-              3);
-    }
-
-    // TEST 12: Future timestamp
-    {
-        ObstacleMonitor monitor(1.0, 3.0);
-
-        monitor.updateObstacle(
-            {401, {5.0, 0.0}, 30.0});
-
-        check("Future observation",
-              monitor.closestBlockingObstacle(
-                  start, end, 29.0),
-              std::nullopt);
-    }
-    // TEST 13: Obstacle exactly at start
-    {
-        ObstacleMonitor monitor(1.0, 3.0);
-        monitor.updateObstacle({501, {0.0, 0.0}, 20.0});
-
-        check("Obstacle at start",
-              monitor.closestBlockingObstacle(
-                  {0.0, 0.0}, {10.0, 0.0}, 20.0),
-              501);
-    }
-
-    // TEST 14: Obstacle near endpoint
-    {
-        ObstacleMonitor monitor(1.0, 3.0);
-        monitor.updateObstacle({502, {10.5, 0.0}, 20.0});
-
-        check("Near endpoint",
-              monitor.closestBlockingObstacle(
-                  {0.0, 0.0}, {10.0, 0.0}, 20.0),
-              502);
-    }
-
-    // TEST 15: Diagonal segment, beyond endpoint
-    {
-        ObstacleMonitor monitor(1.08, 3.0);
-        monitor.updateObstacle({503, {11.0, 9.5}, 20.0});
-
-        check("Diagonal endpoint distance",
-              monitor.closestBlockingObstacle(
-                  {0.0, 0.0}, {10.0, 10.0}, 20.0),
-              std::nullopt);
-    }
-
-    // ====================================
-    // RESULTS
-    // ====================================
-
-    std::cout << "\n"
-              << passed << "/" << total
-              << " tests passed.\n";
 
     return 0;
 }

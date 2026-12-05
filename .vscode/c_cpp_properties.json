@@ -21,8 +21,8 @@
       "name": "ros2",
       "intelliSenseMode": "gcc-x64",
       "compilerPath": "/usr/bin/gcc",
-      "cStandard": "gnu17",
-      "cppStandard": "c++17",
+      "cStandard": "gnu23",
+      "cppStandard": "c++23",
       "configurationProvider": "ms-vscode.cmake-tools"
     }
   ],
