@@ -24,7 +24,7 @@ int main() {
     } else {
         std::cout << "Key does not exist.\n";
     }
-    
+
     // 7. get the size of the hash map
     cout << "the size of hash map is: " << hashmap.size() << endl; 
     // 8. iterate the hash map
@@ -38,4 +38,13 @@ int main() {
     if (hashmap.empty()) {
         cout << "hash map is empty now!" << endl;
     }
+
+     // iterator, bool if true then the key not exists and it was insertd in the hash
+            auto [it, insert] = hash.try_emplace(space, result.size());
+
+            if(insert){// if key does not exist, create a new vector of the string
+                result.emplace_back();
+            }
+            
+            result[it->second].push_back(move(strings[i]));
 }

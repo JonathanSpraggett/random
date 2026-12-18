@@ -1,7 +1,4 @@
 #pragma once
-#include <iostream>
-#include <vector>
-
 
 #include <iostream>
 #include <vector>
@@ -12,6 +9,19 @@
 #include <string>
 #include <numeric> // Required for std::accumulate
 #include <charconv>
+#include <sstream>
+#include <fstream>
+#include <filesystem>
+#include <unordered_set>
+#include <climits>
+#include <chrono>
+#include <queue>
+#include <functional> 
+#include <random>
+#include <cassert>
+#include <utility> // for std::swap
+#include <thread>
+#include <mutex>
 using namespace std;
 
 string mergeAlternately(string word1, string word2) {
@@ -1454,4 +1464,1438 @@ int pivotIndex(vector<int>& nums) {
         return{-1,-1};
     }
 
+  // use a hash map to store the number and freq go through the nums again and store the highest freq
+    // could add every number to result vector then sort and delete till its k length but that would be O(n^2logn)
+    // the best way is to use a heap as its O(logn) insert and delete
+    vector<int> topKFrequent2(vector<int>& nums, int k) {
+        vector<int> result;
+        result.reserve(k);
+
+        unordered_map<int,int> hash;
+        hash.reserve(nums.size());
+
+        priority_queue<pair<int,int>, vector<pair<int,int>>, greater<pair<int,int>>> min_heap;
+
+        for(const auto& i: nums){
+            ++hash[i];
+        }
+
+        for(const auto& [key,v]: hash){
+            min_heap.push({v,key});
+            if(min_heap.size() > k){
+                min_heap.pop();
+            }
+        }
+        while(!min_heap.empty()){
+            result.push_back(min_heap.top().second);
+            min_heap.pop();
+        }
+
+        return result;
+
+
+
+    }
+    // instead of a heap could convert the hash to a vector, sort and move the top k elements to result
+    vector<int> topKFrequent(vector<int>& nums, int k) {
+        
+
+        unordered_map<int,int> hash;
+        hash.reserve(nums.size());
+
+        for(const auto& i: nums){
+            ++hash[i];
+        }
+        vector<pair<int,int>> tmp(hash.begin(), hash.end());
+        sort(tmp.begin(), tmp.end(), [] (const auto& a, const auto& b) { return a.second > b.second;}); // sort by lambda using the freq as a way to sort
+
+        vector<int> result;
+        result.reserve(k);
+        for (auto it = tmp.begin(); it != tmp.begin()+k; ++it ){
+            result.push_back(it->first);
+        }
+       
+      
+
+        return result;
+
+
+
+    }
+    // we use a hahsmap to store the number and the index in a vector then when we remove we swap the back vector with the elelemtn we want to delete
+    // then make sure update the new indexs for the moved 
+    class RandomizedSet {
+        unordered_map<int, int> hash;
+        vector<int> elements;
+        random_device rd;
+         mt19937 gen;
+    public:
+        RandomizedSet() : gen(rd()){
+
+        }
+        
+        bool insert(int val) {
+            auto [it, insert] = hash.try_emplace(val,elements.size());
+            if (insert){
+                elements.push_back(val);
+            }
+
+            return insert;
+            
+        }
+        
+        bool remove(int val) {
+            auto it = hash.find(val);
+            if(it != hash.end()){
+                hash[elements.back()] = it->second; // place the array index of last element to the removed element current idx
+                elements[it->second] = elements.back(); // set the current element to the back element, copying it to the right position
+                elements.pop_back(); // pop back element to remove from array
+
+                hash.erase(it); 
+                return true;
+            }
+            return false;
+        }
+        
+        int getRandom() {
+            uniform_int_distribution<> dist(0,elements.size() - 1);
+            // auto it = hash.begin();
+            // advance(it, idx); // moves iterator  idx forward
+            // it = next(it, idx); // create a new iterator at idx steps ahead
+            
+            return elements[dist(gen)];
+            
+        }
+    };
+
+    // hashmap of the abrev and a hashset of string in abrev to handle dupe
+    // remove the hashset with a pair of string and bool
+    class ValidWordAbbr {
+        unordered_map<string,pair<string,bool>> hash;
+    public:
+        ValidWordAbbr(vector<string>& dictionary) {
+            hash.reserve(dictionary.size());
+            for(auto& i : dictionary){
+                string ab = abrev(i);
+                auto [it, insert] = hash.try_emplace(move(ab), i,true);
+                if (!insert && i != it->second.first){
+                    it->second.second = false;
+                }
+
+
+            }
+            
+        }
+        
+        bool isUnique(string word) {
+
+            string ab = abrev(word);
+            auto it = hash.find(ab);
+
+            if (it == hash.end()){ 
+                return true;
+                
+            }
+            // if word == word in hashmap and the abr is still unique
+            return it->second.second && it->second.first == word;
+       
+            
+     
+        }
+
+        string abrev(const string& word){
+            int n = word.size();
+            if (n <= 2){
+                return word;
+            }
+           return  word.front() + to_string(n - 2) + word.back();
+        }
+    };
+    // 2 pointers 1 at start and at end and inc thi either not the same or a non alpha
+    bool isPalindrome(string s) {
+        // convert strign to remove non alphanumeric and make all lower case
+
+        int left = 0, right = s.size() - 1;
+        while (left<= right) {
+            // find next valid character
+            while(left<= right && !isalnum(s[left])){
+                ++left;
+            }
+
+            while(left<= right && !isalnum(s[right])){
+                --right;
+            }
+            
+            if (tolower(s[right]) != tolower(s[left] && isalnum(s[right]))){
+                return false;
+            }
+            ++left;
+            --right;
+
+        }
+        return true;
+    }
+    // hashmap with <string, int> loop through add the string and index to 2 hashtables then loop through first list and if the key exists in both hashes 
+    // and its index sum is less then current min then clear the list and add the new min
+    vector<string> findRestaurant(vector<string>& list1, vector<string>& list2) {
+        int n = list1.size(), m = list2.size();
+        if (m > n){ // switch inputs so that list1 is longer
+            return findRestaurant(list2,list1);
+        }
+
+        unordered_map<string, int> hash1;
+        hash1.reserve(n);
+
+        for (size_t i = 0; i < n;++i){
+            hash1.emplace(list1[i], i);
+
+        }
+        int min_index = INT_MAX;
+        vector<string> result;
+        result.reserve(m);
+        for (size_t i = 0; i < m;++i){
+            auto it = hash1.find(list2[i]);
+            if(it!= hash1.end()){
+                int sum = i + it->second;
+                if (sum < min_index){
+                    result.clear();
+                    result.push_back(it->first);
+                    min_index = sum;
+                }
+                else if ( sum == min_index) {
+                    result.push_back(it->first);
+                }
+            }
+
+        }
+        return result;
+    }
+    // use a hash map to loop through the string and store the count in each chacter then loop throug hand return the index with the key == 1
+    int firstUniqChar(string s) {
+        array<int,26> count{};
+
+        int n = s.size();
+        
+        for (const auto& i: s){
+            count[ i - 'a']+=1; 
+        }
+
+        for (size_t i = 0; i < n; ++i){
+            if (count[ s[i] - 'a'] == 1){
+                return i;
+            }
+        }
+        return -1;
+
+
+    }
+    // store the shorter array in a hashmap with the number as key and the value is the count
+    // then loop through the second array and add it if its in the hash and sub the count when added so we can add dupes
+    vector<int> intersect(vector<int>& nums1, vector<int>& nums2) {
+        int n= nums1.size(), m= nums2.size();
+        if (n < m ){
+            return intersect(nums2,nums1);
+        }
+        unordered_map<int, int> hash;
+        hash.reserve(n);
+
+        for (const auto& i : nums1){
+            ++hash[i];
+        }
+
+        vector<int> result;
+        result.reserve(m);
+
+        for (size_t i = 0; i< m; ++i){
+            auto it = hash.find(nums2[i]);
+
+            if (it != hash.end() && it->second > 0) {
+                result.push_back(it->first);
+                --it->second;
+            }
+        }
+
+        return result;
+        
+    }
+    // 1store the number and a vector of idx in a hash map then loop through each key check if theres any numbers that satisfy it
+    //2sliding window but that would be O(k*n)
+    // 3use hash to store the last seen number and idx and check if it sovles the cond all in 1 loop
+    // hash set and sliding window
+    bool containsNearbyDuplicate(vector<int>& nums, int k) {
+        unordered_set<int> hash;        
+        int n = nums.size();
+        hash.reserve(k);
+        if (k == 0) {
+            return false;
+        }
+
+        for(size_t i = 0; i < n; ++i ){
+            if (hash.count(nums[i]) > 0) {
+                return true;
+            }
+            if(hash.size() >= k){
+                hash.erase(nums[i-k]);
+            }
+
+            hash.insert(nums[i]);
+
+        }
+
+        
+        return false;
+    } 
+
+    // use a hashmap to store the message and the next possible time stamp and check if its good
+    class Logger {
+    queue<pair<int, string>> q; // Expiry time and message
+    unordered_set<string> hash; // Active messages
+    public:
+        Logger() {
+            
+        }
+        
+        bool shouldPrintMessage(int timestamp, string message) {
+            while(!q.empty() && q.front().first <= timestamp){
+                hash.erase(q.front().second);
+                q.pop();
+            }
+
+
+            auto [it, insert] = hash.emplace(message);
+
+            if (insert) { // when key does not exist
+                q.push({timestamp+10, message});
+
+                return true;
+            }
+            else{
+                return false;
+            }
+        }
+    };
+
+    // they gave me the answer, but sort string add to hash map with index then the result is the individual groups
+    vector<vector<string>> groupAnagrams2(vector<string>& strs) {
+        unordered_map<string, vector<string>> hash;
+        hash.reserve(strs.size());
+
+        for (const auto& i: strs){
+            string anagram = i;
+
+            sort(anagram.begin(), anagram.end());
+
+            hash[move(anagram)].push_back(i); // move to avoid deep copy
+        }
+        vector<vector<string>> result;
+        result.reserve(hash.size());
+
+        for(auto& [k,v] : hash){
+            result.push_back(move(v)); // move to avoid deep copy
+            
+        }
+        return result;
+        
+    }
+
+    // instead of sortign add them to a freq array 
+    vector<vector<string>> groupAnagrams(vector<string>& strs) {
+        int n = strs.size();
+        unordered_map<string, int> hash;
+        vector<vector<string>> result;
+
+        hash.reserve(n);
+        string anagram(26, '\0');
+
+        for ( auto& s: strs){
+            fill(anagram.begin(), anagram.end(), '\0');
+
+            for(const auto& c: s){
+                ++anagram[c-'a'];
+            }
+
+            auto [it, insert] = hash.try_emplace(anagram, result.size());
+
+            if(insert){
+                result.emplace_back(1,move(s));
+            }
+            else{
+                result[it->second].push_back(move(s));
+            }
+        }
+
+
+        
+        return result;
+        
+    }
+    // go through each row, col and block, add to hash set and return false if a dupe is found
+    bool isValidSudoku(vector<vector<char>>& board) {
+        unordered_set<int> hash;
+        hash.reserve(9);
+        // row
+        for (auto& i : board){
+            hash.clear();
+            for (auto &j:i){
+                if(j != '.'){
+                if (hash.count(j) > 0){
+                    return false;
+                }
+                hash.insert(j);}
+            }
+        }
+        
+        //col
+        for (size_t col = 0; col< 9;++col){
+            hash.clear();
+            for (size_t row = 0; row < 9; ++row){
+                if(board[row][col] != '.'){
+                if(hash.count(board[row][col]) > 0){
+                    return false;
+                }
+                hash.insert(board[row][col]);}
+            }
+        }
+        // square
+        for (size_t col = 0; col < 9; col+=3){
+        for(size_t row = 0; row < 9; row+=3){
+            hash.clear();
+        for (size_t i = row; i < row+3; ++i){
+            for(size_t j = col; j < col+3; ++j ){
+                if(board[i][j]!= '.'){
+                if(hash.count(board[i][j]) > 0){
+                    return false;
+                }
+                hash.insert(board[i][j]);}
+            }
+            
+        }
+        }}
+        
+        return true;
+    }
   
+    // can differ based on length and then grouping of letter positions
+    // brute force take each str then cycle them until it repats then add that to a hash and as you go through the vector add them to their buckets
+    // mauybe we can design a key based on  on a string where we encode the spacing, hash key is the spacing pattern and the value is the vector index
+    vector<vector<string>> groupStrings(vector<string>& strings) {
+        vector<vector<string>> result;
+        unordered_map<string,int> hash;
+
+        int n = strings.size();
+        result.reserve(n);
+        hash.reserve(n);
+
+
+        for (size_t i = 0; i < n; ++i){
+            // convert to spacing
+            string space;
+            for (size_t j = 1; j < strings[i].size(); ++j){
+                int diff = (strings[i][j] - strings[i][j-1]+26) % 26; // add 26 so when we get negatives and mod by 26 it shifts the negative value into positive making ba go from 0-1 to 025
+                space += static_cast<char>('a' + diff);
+            }
+            // iterator, bool if true then the key not exists and it was insertd in the hash
+            auto [it, insert] = hash.try_emplace(space, result.size());
+
+            if(insert){// if key does not exist, create a new vector of the string
+                result.emplace_back();
+            }
+            
+            result[it->second].push_back(move(strings[i]));
+            
+            
+        }
+        return result;
+        
+    }
+
+    // store the jewels in a hash set then loop through stones and count if its in the set
+    int numJewelsInStones(string jewels, string stones) {
+        unordered_set<char> hash(jewels.begin(), jewels.end()); // can pass into hash set iterators to add automaztically
+        int count = 0;
+
+        for(const auto& i : stones){
+            if(hash.count(i) > 0){
+                ++count;
+            }
+        }
+        return count;
+
+        
+    }
+    // sliding window + hash map. 1 ptr at beginign and 1 ptr extending when a dupe is detected then the left ptr is now the dupe index + 1
+    // remove erasing by jumping the left ptr to the right and logic to  determine if a new 
+    // replace hash with a 256 array that contains the 
+    int lengthOfLongestSubstring(string s) {
+        array<int,256> hash;
+        hash.fill(-1);
+        int n = s.size();
+
+        int left = 0, longest = 0;
+        for (int right = 0; right < n; ++right){
+            unsigned char c = s[right];
+            if (hash[c] >= left){ // only duplicate if the key exists and the idx is in range
+                longest = max(longest, right - left);
+                left = hash[c]+1;
+            }
+          
+            hash[c] = right; // update 
+        }
+
+        longest = max(longest, n - left);
+        
+        return longest;
+        
+    }
+
+    // sliding window + hash map. 1 ptr at beginign and 1 ptr extending when a dupe is detected then the left ptr is now the dupe index + 1
+    // remove erasing by jumping the left ptr to the right and logic to  determine if a new 
+    int lengthOfLongestSubstring_hash(string s) {
+        unordered_map<char, int> hash;
+        int n = s.size();
+        hash.reserve(n);
+
+        int left = 0, longest = 0;
+        for (int right = 0; right < n; ++right){
+            auto [it, insert] = hash.try_emplace(s[right], right);
+
+            if (!insert && it->second >= left){ // only duplicate if the key exists and the idx is in range
+                longest = max(longest, right - left);
+                left = it->second+1;
+            }
+          
+            it->second = right; // update 
+        }
+
+        longest = max(longest, n - left);
+        
+        return longest;
+        
+    }
+// we use a hashmap to store numbers and freq and in find we go through hahsmap and check 
+// if target - index is in the set and that its not itself if its onl been seen once
+class TwoSum {
+  unordered_map<long,int> hash;
+public:
+    TwoSum() {
+        
+    }
+    
+    void add(int number) {
+        ++hash[number];
+    }
+    
+    bool find(int value) {
+        
+        for(const auto& [k,v] : hash){
+            auto it = hash.find(value - k);
+            if (it != hash.end() && (k != it->first || v > 1) ){
+                return true;
+            }
+        }
+        return false;
+    }
+};
+// we use dfs and store each structure as the key using 
+struct TreeNode {
+    int val;
+    TreeNode* left;
+    TreeNode* right;
+
+    TreeNode() : val(0), left(nullptr), right(nullptr) {}
+
+    TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}
+
+    TreeNode(int x, TreeNode* left, TreeNode* right)
+        : val(x), left(left), right(right) {}
+};
+class Solution {
+public:
+    // use dfs to explore the left and right sides of the tree. if its a leaf then return a null for the potential left and right leafs of the node
+    // when the left and right have been traversed we make a new key with encoding root,left,right and test to see if its in the hashtable
+    // if its in then we add it to the hashset so we can return the node in the list.
+    // we can remove the hashset by turning the hashtable to count the frequency and add to result vector when we find the first dupe
+    // everytime i create a key and store it in a hash it copies the entire subtrees meaning it can explode in length making the sol O(n^2)
+    // can optimize by relating each string to an id and returning that so we dont have an ever increasing return size by left_id,root,right_id
+    int dfs(TreeNode* node, unordered_map<string, pair<int,int>>& hash,vector<TreeNode*>& ans) {
+        if(node == nullptr){ // when null return a string to represenst
+            return 0;
+        }
+        int left_subtree = dfs(node->left, hash, ans); // head to the left until end
+        int right_subtree = dfs(node->right, hash, ans); // head to the right until end
+
+        string key = to_string(node->val) +"," +  to_string(left_subtree) + "," + to_string(right_subtree);
+
+        auto [it, insert] = hash.try_emplace(move(key), hash.size()+1, 1);
+        
+        if (!insert && ++it->second.second == 2){
+            ans.push_back(node);
+        }
+
+        
+        return it->second.first;
+    }
+    vector<TreeNode*> findDuplicateSubtrees(TreeNode* root) {
+        vector<TreeNode*> ans;
+    
+        unordered_map<string, pair<int,int>> hash; // stores the triplet string key, triplet id, and count
+
+        dfs(root, hash, ans);
+        
+        return ans;
+        
+    }
+};
+
+    
+    //brute force 3 ptrs O(n^3)
+    // sort array store the nums in a hashset then 2 ptrs 1 at begin 1 at end then check if missing number is in hash set, 
+    // if too small inc left, too big inc right
+
+    // better way is to loop through the array with a fixed ptr and then solve the 2 ptr problem with the remaining indexes 
+    // starting from fixed+1 to n-1
+    vector<vector<int>> threeSum(vector<int>& nums) {
+        vector<vector<int>> result;
+        sort(nums.begin(), nums.end());
+
+        for (int fixed = 0; fixed < nums.size() - 2; ++fixed) {
+            if (fixed > 0 && nums[fixed] == nums[fixed-1]){
+                continue;
+            }
+
+            int left = fixed+1, right =nums.size()-1;
+             int target = -nums[fixed];
+             while (target <= 0 && left < right){
+               
+                int sum = nums[right] + nums[left];
+
+                if(sum == target){
+                    result.push_back({nums[right], nums[left], nums[fixed]});
+                    while (left < right && nums[left] == nums[left+1]){
+                        ++left;
+                    }
+                    ++left;
+                }
+                else if (sum > target){
+                    --right;
+                } 
+                else{
+                    ++left;
+                } 
+            }
+            
+            
+        }
+    
+
+        return result;
+
+        
+    }
+
+    // todo come back
+    // 2 hash tables we store the character and a vectro of indexes then we compare the structure  with indexes if it matches it true
+    bool isIsomorphic(string s, string t) {
+        unordered_map<char, string> hash_s, hash_t;
+        hash_s.reserve(s.size()); 
+        hash_t.reserve(t.size()); 
+
+        for(size_t i = 0; i< s.size(); ++i){
+            hash_s[s[i]] += to_string(i);
+            hash_t[t[i]] += to_string(i);
+        }
+
+        for(size_t i = 0; i< s.size(); ++i){
+            if(hash_s[s[i]] != hash_t[t[i]]){
+                return false;
+            }
+        }
+        return true;
+
+    }
+    
+
+    // same as 3 sum but with another fixed loop
+    // can use the max and min number to stop seaches when the target is not within range
+    vector<vector<int>> fourSum(vector<int>& nums, int target) {
+        vector<vector<int>> result;
+        sort(nums.begin(), nums.end());
+
+        int n = nums.size();
+        for (int fixed_1 = 0; fixed_1 < n-3; ++fixed_1){ // n-3 because the 3 other ptrs in front
+            if (fixed_1>0 && nums[fixed_1] == nums[fixed_1-1]){ // go to next unique
+                    continue;
+                }
+
+                long long min_sum = static_cast<long long>(nums[fixed_1]) + nums[fixed_1 + 1] + nums[fixed_1 + 2] + nums[fixed_1 + 3];
+
+                long long max_sum = static_cast<long long>(nums[fixed_1]) + nums[n-1] + nums[n-2] + nums[n-3];
+                // break out because if the min sum is greater then target because going more to the right will only increase the sum
+                if (min_sum > target) { 
+                    break;
+                }
+ 
+                if (max_sum < target){ // we need a bigger number
+                    continue; 
+                }
+
+            for (int fixed_2 = fixed_1 + 1; fixed_2 < n-2; ++fixed_2){
+                if (fixed_2>fixed_1 + 1 && nums[fixed_2] == nums[fixed_2-1]){ // go to next unique
+                    continue;
+                }
+
+                long long min_sum = static_cast<long long>(nums[fixed_1]) + nums[fixed_2] + nums[fixed_2 + 1] + nums[fixed_2 + 2];
+
+                long long max_sum = static_cast<long long>(nums[fixed_1]) + nums[fixed_2] + nums[n-1] + nums[n-2] ;
+
+                // break out because if the min sum is greater then target because going more to the right will only increase the sum
+                if (min_sum > target) { 
+                    break;
+                }
+ 
+                if (max_sum < target){ // we need a bigger number
+                    continue; 
+                }
+
+                int left = fixed_2 + 1, right = n-1;
+                long long targets = static_cast<long long>(target) - nums[fixed_1] - nums[fixed_2];
+                while(left < right) {
+                    long long sum = static_cast<long long>(nums[left]) + nums[right];
+
+                    if(sum == targets){
+                        result.push_back({nums[left], nums[right], nums[fixed_1] , nums[fixed_2]});
+
+                        while(left<right && nums[left] == nums[left+1]){ // wont overflow because left< right
+                            ++left;
+                        }
+                        ++left;
+                    }
+                    else if(sum < targets) {
+                        ++left;
+                    }
+                    else {
+                        --right;
+                    }
+                }
+            
+            }
+        }
+
+        return result;
+     } // todo make it generic
+
+    // use a hashmap to count  freq in the fourth array, triple for loop on the first 3 and hashmap find for the 4th O(n^3) time limit exceed
+     //O(n^2) use 1 hashmap to have the sums of the first 2 arrays then another for the other 2 arrays then loop though hashmap 1 and check if hashmap2 has a sum 
+    // can eliminate a loop by storing the first hahsmap and when on the second loop compare with every new sum 
+    //todo precomputing combinations in a hash map to eliminate nested loops.
+     int fourSumCount(vector<int>& nums1, vector<int>& nums2, vector<int>& nums3, vector<int>& nums4) {
+        int result = 0, n = nums1.size();
+
+        unordered_map<int,int> hash1;
+        hash1.reserve(n*n);
+
+        for (const auto& i: nums1){
+            for (const auto& j: nums2){
+                ++hash1[i + j];
+            }
+        }
+        
+        for (const auto& i: nums3){
+            for (const auto& j: nums4){
+                int sum = i + j;
+                auto it = hash1.find(-sum);
+
+                if (it != hash1.end()){
+                    result+= it->second;
+                }
+            }
+        }
+        return result;
+
+        
+    }
+      struct ListNode {
+        int val;
+        ListNode *next;
+        ListNode(int x) : val(x), next(NULL) {}
+    };
+    // 2 pointewrs, 1 move 1 step, 1 move 2 step get in O(N)
+    bool hasCycle(ListNode *head) {
+        ListNode* left = head;
+        ListNode* right = head;
+
+        while(right && right->next){// check if right is not currently null and if right's next move will not be null
+            
+            left = left->next; // move 1
+            right= right->next->next; // move 2
+
+            if(left == right){ // they overlap so cycle detected
+                return true;
+            }
+        }
+
+        return false;
+  
+    }
+    // brute force is a hash set of nodes and when we find a duplicate we return the node
+    // 2 ptrs, floyd cycle detection alg, the distance from the head to start of cycle is the same from the collision + cycles to the start of cycle
+    // after we find the collision we make left pt at start and right stay and we move both 1 step
+    ListNode *detectCycle(ListNode *head) {
+        ListNode* left = head;
+        ListNode* right = head;
+        while(right && right->next){// check if right is not currently null and if right's next move will not be null
+            
+            left = left->next; // move 1
+            right= right->next->next; // move 2
+
+            if(left == right){ // they overlap so cycle detected
+                left = head;
+                while(left!=right){
+                    left = left->next; // move 1
+                    right= right->next; // move 1
+                }
+                return left;
+            }
+
+        }
+
+        return NULL;
+        
+    }
+    // brute force is using a hashset of nodes, go through 1 then go through other and return intersections O(n)
+    // 2 ptrs go through each list and get length then on have 1 ptr for each list and for the longer list skip until starting fro mthe same number
+    
+    ListNode *getIntersectionNode2(ListNode *headA, ListNode *headB) {
+        // get lists length
+        int n = 0, m = 0;
+        ListNode* left = headA;
+        while(left != NULL){
+            ++n;
+            left= left->next;
+        }
+        left = headB;
+        while(left != NULL){
+            ++m;
+            left= left->next;
+        }
+
+        left = headA;
+        ListNode* right = headB;
+        // get ptrs to same index
+        int skip = n-m;
+        if (skip > 0){ // left bigger
+            for (int i = 0; i< skip; ++i){
+                left= left->next;
+            }
+        }
+        else if (skip < 0){ // right bigger
+            for (int i = 0; i< -skip; ++i){
+                right= right->next;
+            }
+        }
+        // find intersection
+        while (left || right){
+            if (left == right){
+                return left;
+            }
+            left = left->next;
+            right = right->next;
+        }
+        return NULL;
+        
+        
+    }
+    // the more brillient solution is have 1 ptr go from list a and when it hits null go to list b and keep going, the other ptr is the reverse
+    // since they travel the same length they end up at the start of the intersection
+    ListNode *getIntersectionNode(ListNode *headA, ListNode *headB) {
+        ListNode* left = headA;
+        ListNode* right = headB;
+        // find intersection
+        while (left != right){
+
+            if (left == nullptr){
+                left = headB;
+                
+            }
+            else{
+                left = left->next;
+            }
+            if (right == nullptr){
+                right = headA;
+            }
+            else{
+                right = right->next;
+            }
+            
+            
+        }
+        return left;
+        
+    }
+
+     struct ListNode2 {
+      int val;
+      ListNode2 *next;
+      ListNode2() : val(0), next(nullptr) {}
+       ListNode2(int x, ListNode2 *next) : val(x), next(next) {}
+  };
+    // loop and get length then that gives us the index to remove
+    ListNode2* removeNthFromEnd2(ListNode2* head, int n) {
+        int len =0;
+        auto* tmp = head;
+        while(tmp){
+            ++len;
+            tmp = tmp->next;
+        }
+        if (len == 1){ // when only 1 return empty
+            return NULL;
+        }
+        int idx = len-n-1; // find node before delete
+        if (idx < 0){ // remove head, send 
+            return head->next;
+        }
+        // normal deletion
+        // go to prev_node
+        tmp = head;
+        for(int i = 0; i< idx; ++i){
+            tmp = tmp->next;
+        }
+        auto* old =  tmp->next;
+        tmp->next = old->next;
+        delete old;
+        return head;
+
+
+    }
+    // 2 ptrs, 1 start and 1 start+ n away, then when the front one next is null we use the prev ptr to make the delete
+    ListNode2* removeNthFromEnd(ListNode2* head, int n) {
+        auto* left = head;
+        auto* right = head;
+
+        // make right + n ahead
+        for(int i = 0; i< n; ++i){
+            right = right->next;
+        }
+        if (right == nullptr){ // if right is null then return 2nd node and delete head
+            auto* old =  head->next;
+            delete head;
+            return old;
+        }
+        // go to end
+        while(right->next != nullptr){
+            left=left->next;
+            right=right->next;
+        }
+        // normal deletion
+        auto* old =  left->next;
+        left->next = old->next;
+        delete old;
+        return head;
+
+
+    }
+    // if not O(1) space then make a new linked list and add  to head
+    // in place. make a tmp ptr to next, make current node pt to next next, make next node pt to head, make head pt to new node
+    ListNode2* reverseList2(ListNode2* head) {
+        if (head == nullptr) return nullptr;
+        auto* curr = head;
+
+        while (curr->next){ // ends when current node is at end
+            auto* tmp_ptr = curr->next; // tmp ptr to next
+
+            curr->next = tmp_ptr->next; // make curr pt to remaining list
+
+            tmp_ptr->next = head; // make next node pt to head
+            head = tmp_ptr; // make next node head
+
+        }
+
+        return head;
+        
+    }
+    // go through the list and reverse the pointer directions by using a prev pointer to point at the last iterated node
+    ListNode2* reverseList(ListNode2* head) {
+        auto* curr = head;
+        ListNode2* prev = nullptr; // points to prev node, or think of it like end of list
+
+        while (curr){ // ends when current node is at end
+            auto* next = curr->next; // tmp ptr to next
+
+            curr->next = prev; // make curr pt to prev node
+            prev = curr; // update prev node to curr node
+            curr = next; // increment next node
+
+        }
+
+        return prev;
+        
+    }
+    // loop through list and make deletion, make dummy node so logic is the same
+    ListNode* removeElements(ListNode* head, int val) {
+        ListNode dummy{0};
+        dummy.next = head;
+
+        ListNode* curr = &dummy;
+
+        while( curr->next){ // go to end
+            // check if next node is the one to delete. we check next because we need to be on the node before deletion to do it and change ptrs
+            if (curr->next->val == val){
+                ListNode* to_delete = curr->next; // save ptr to node to delete
+                curr->next = to_delete->next; // make current node point to list after deletion
+                delete to_delete;
+
+            }
+            // need to be else inc and not default because if we have dupe we want to stay at the current node 
+            // so we can check the node after the node we deleted, otherwise we double jump onto a node that we did not check
+            else{ 
+                curr = curr->next; // inc list
+            }
+            
+
+        }
+        return dummy.next;
+        
+    }
+    // keep ptrs at the start of odd and even nodes ie 1,2 then iterateate through list with 2 more ptrs n and c, 
+    // at every cur node save next node and make it point to the next next node
+    ListNode* oddEvenList2(ListNode* head) {
+        // make sure its >2 length
+        if (head == nullptr || head->next == nullptr) return head;
+        ListNode* curr = head;
+        ListNode* even = head->next;
+        int count = 1; // need to know what index we are at so when we find the null we apply the right logic
+
+        while( curr->next->next){ // check 2 nodes over
+            ListNode* next = curr->next;
+            curr->next = next->next; // connect to next next node
+            curr = next;
+            ++count;
+        }
+        if (count%2 == 0) { // if found null on an even node that means 
+            // copy next node
+            ListNode* next = curr->next;
+            // make the next node point to the begining of the even sublist
+            next->next = even;
+
+            // make the curr node point to null
+            curr->next = nullptr;
+        }
+        else{ // odd then make the curr node point to the even list
+            curr->next = even;
+        }
+        return head;
+
+
+
+    }
+    // 2 ptr approach, 1 ptr on the odd, 1 on even. at every iteration make the tail point to the next odd/even and then go to it. 
+    // at the end make sure the end of even is null and the end of odd is start of even
+    ListNode* oddEvenList(ListNode* head) {
+        // make sure its >2 length
+        if (head == nullptr || head->next == nullptr) return head;
+        ListNode* odd_tail = head;
+
+        ListNode* even_head = head->next;
+        ListNode* even_tail = head->next;
+
+        //check if current tails are not null and then check if even tail next node is not null to determine end of loop
+        // only even tail next because if that exist then odd tail next next exist and even tail next next would be null at worst case
+        while(even_tail && even_tail->next){ // dont need to check odd tails because even covers it
+            // make the tail go to the next next node. odd must go first, so we dont cut off list
+            odd_tail->next = odd_tail->next->next; 
+            even_tail->next = even_tail->next->next; 
+            
+
+            // go to next even/odd node
+            odd_tail = odd_tail->next; 
+            even_tail = even_tail->next; 
+            
+          
+        }
+         
+        // even tail is always null or point to null because of the while cond
+        // make odd tail point to even start
+        odd_tail->next = even_head;
+        return head;
+    }
+    // brute force way is to make a copy and reverse the node adn then iterate through both and compare O(N) both time and space,
+    // could also use a stack instead of reversing
+    // reverse half the list then compare from the 2 points
+    bool isPalindrome(ListNode* head) {
+        if (!head->next) return true;
+
+        ListNode* curr = head;
+        // get list length
+        int n = 0;
+        while(curr){
+            ++n;
+            curr=curr->next;
+        }
+
+        // reverse half the list
+        curr = head;
+        for(int i = 1; i < n/2; ++i){
+            ListNode* new_head = curr->next; // store next node
+            curr->next = new_head->next; // make curr node point to remaining list
+            new_head->next = head; // make new head point to old head
+            head = new_head; // make head ptr to the new head
+        }
+ 
+        curr= curr->next; // move past middle
+        if (n%2 == 1) {
+            curr= curr->next; // move past middle if odd 
+        }
+
+        while(curr){
+            if (head->val != curr->val){
+                return false;
+            }
+            head = head->next;
+            curr= curr->next;
+        }
+        return true;
+    }
+
+    struct ListNode {
+        int val;
+        ListNode *next;
+        ListNode() : val(0), next(nullptr) {}
+        ListNode(int x) : val(x), next(nullptr) {}
+        ListNode(int x, ListNode *next) : val(x), next(next) {}
+    };
+    // if O(N) space then make a new list and 2 ptrs and go until each are null
+    // if O(1) then 2 dummy nodes, 1 for each list and a r,l, p pointer,p is for the prev l pointer
+    ListNode* mergeTwoLists2(ListNode* list1, ListNode* list2) {
+        ListNode dl{0,list1};
+        
+        ListNode* left = list1, *right=list2, *prev=&dl;
+
+        while(left && right){
+            if(right->val > left->val){ // if bigger inc left and prev ptr
+                //edgecase when left finishes first and we connect list 1 to list 2
+                if (!left->next) {
+                        left->next = right;
+                        break;
+                    }
+                else{
+                    prev = left;
+                    left=left->next;
+                }
+                
+            }
+            else{ 
+                
+                ListNode* new_head = right->next; // save next node
+                right->next = left; // make right node point to left node
+                prev->next = right; // make prev node point to right node
+                right = new_head; // update right pointer to new head
+                prev = prev->next; // inc prev to be behind left pointer
+
+            }
+        }
+
+        return dl.next;
+    }
+
+    // if O(1) can make a dummy node and then have 3 ptrs left, right, prev node merged and iterate
+    ListNode* mergeTwoLists(ListNode* list1, ListNode* list2) {
+        ListNode new_head{0,list1};
+        ListNode* left = list1, *right=list2, *prev=&new_head;
+
+        while(left && right){
+            if(right->val <= left->val){ // if smaller, move to list
+                prev->next = right;
+                right = right->next; // inc right list 
+            }
+            else{ // if smaller, move to list
+                prev->next = left;
+                left = left->next; // inc list list 
+                
+            }
+            prev = prev->next; // move prev to added node
+            
+        }
+        prev->next = left != nullptr ? left: right; // = left if left is not null else = right
+
+        return new_head.next;
+    }
+    // a ll version of add 2 numbers. 3 cases 1. normal, 2. when 129+121 with carry on 3 99 + 99. 3 pointers , 1 on each list and a prev node with a dummy node
+    ListNode* addTwoNumbers(ListNode* l1, ListNode* l2) {
+        ListNode new_head{-1};
+        ListNode* left = l1, *right = l2, *prev = &new_head;
+        int carry = 0;
+        while(left || right){ // loop until both are done
+            // if ptr valid get value otherwise 0
+            const int left_val = left== nullptr ? 0:left->val;  
+            const int right_val = right== nullptr ? 0:right->val; 
+
+            int sum = left_val + right_val + carry; // add with carry
+            carry = sum/10; // if greater then 9 make carry 1, rounds down to 1
+            sum%=10; // make it a digit
+           
+            // make prev->next point to a node in a remaining list, theres always one becaue of the while loop
+            prev->next = left==nullptr ? right : left; // use when deciding what to make it
+            prev->next->val = sum ; // add to list
+            prev = prev->next;// go to newest added node
+            
+            // traverse lists, but only if not null
+            if (left) left = left->next; // use when only update if a cond
+            if (right) right = right->next;
+           
+        }
+        // carry overhead logic
+        if (carry == 1){
+            prev->next = new ListNode(1);
+        }
+       
+        return new_head.next;
+        
+    }
+    class Node {
+    public:
+        int val;
+        Node* prev;
+        Node* next;
+        Node* child;
+    };
+
+
+    // seems straight forward when we keep a stack of next node that we push when we find a node with a child,
+    // we pop the stack when we reach a null next, keep going until stack empty and our ptr is null
+    //You were considering attaching the previously deferred list to the tail of the remaining list. 
+    //The simpler approach is to attach the remaining list directly to the child's tail before descending.
+    Node* flatten(Node* head) {
+        vector<Node*> vstack;
+        Node* curr = head;
+        while(curr){
+            if(curr->child != nullptr){ //has child
+                if (curr->next != nullptr)  vstack.push_back(curr->next);// add next node to stack if its not null
+               
+                curr->next = curr->child;// make curr node nextptr point to child head node
+                curr->child->prev = curr; // make child head node prevptr point to curr node
+
+                curr->child = nullptr; // set to null
+            }
+            else if(curr->next == nullptr && !vstack.empty()){ // reached end, pop stack and reconnect nodes
+                curr->next = vstack.back(); // make curr node nextptr point to popped node
+
+                curr->next->prev = curr; // if not null, make popped node point back to curr node
+
+                vstack.pop_back();// pop stack
+            }
+            curr = curr->next; // traverse list
+        }
+        return head;
+        
+    }
+    class Node2 {
+    public:
+        int val;
+        Node2* next;
+
+        Node2() {}
+
+        Node2(int _val) {
+            val = _val;
+            next = NULL;
+        }
+
+        Node2(int _val, Node2* _next) {
+            val = _val;
+            next = _next;
+        }
+    };
+    // rule every node points to a larger value except for the last which points to the smallest
+    // traverse the node until we find the place where the next node is bigger and the curr node is smaller or equal
+    Node2* insert(Node2* head, int insertVal) {
+        // handle when less then 2 nodes
+        if (head == nullptr) { // empty
+            auto* new_node = new Node2(insertVal);
+            new_node->next = new_node; // point to self
+            return new_node;
+        }
+
+
+        auto* curr = head;
+        do{
+            // case 1 in middle and equal // in between nodes
+            // if bigger or equal to curr node and if smaller or equal to next node
+            if(curr->val <= insertVal && insertVal <= curr->next->val){ 
+                break;
+            }
+            // Check if we are at largest node
+            // case 2 , if we havent returned then the number is either smallest or biggest and both can be inserted at the place
+            if(curr->val > curr->next->val) { // this is true when curr is the largest node and it poiints to the smallest
+                if (curr->val <= insertVal || insertVal <= curr->next->val) break; // check if node belongs here
+                
+            }
+            curr = curr->next;
+        } while(curr != head); // break after a cycle
+        curr->next = new Node2(insertVal, curr->next); // make curr node point to new node
+        return head;
+        
+    }
+    class Node3 {
+    public:
+        int val;
+        Node3* next;
+        Node3* random;
+        
+        Node3(int _val) {
+            val = _val;
+            next = NULL;
+            random = NULL;
+        }
+    };
+    // need to associate order id, memory 
+    // first idea is to use a hashtable of memory address and index and a vector of memory address for random,  loop once and store the 
+    Node3* copyRandomList2(Node3* head) {
+        // 1. a hashtable that has address and index so we can look up the order based on memory
+        // 2. a vector that has the index of the random
+        // 3. i need a reverse hashtable of the new linked list so when i go through i look up the index and get the new memory address
+        // loop through and add to a hashtable with a key of memory and a val of index order. // can also make the new ll and its reverse hastable
+        // i loop again and fill the vector with the index of the random node
+        // i loop through the vector and store the memory from the reverse hashtable into new linked list
+
+        unordered_map<Node3*, int> old_hash;
+        unordered_map<int, Node3*> reverse_hash;
+        vector<int> random_mem;
+        Node3 dummy{0};
+        auto* old_curr = head, *curr = &dummy;
+        // loop 1
+        for(int i = 0; old_curr; ++i){
+            old_hash[old_curr] = i; // store old hash
+            curr->next = new Node3(old_curr->val);// make new node
+            reverse_hash[i] = curr->next;// store in reverse hash
+            old_curr= old_curr->next; // traverse
+            curr = curr->next;
+        }
+        old_hash[nullptr] = -1; // add null
+        // loop 2
+        old_curr = head;
+        while (old_curr){
+            random_mem.push_back(old_hash[old_curr->random]); // store random index
+            old_curr= old_curr->next; // traverse
+        }
+
+        // loop3
+        curr = dummy.next;
+        for(int i = 0; curr; ++i){
+            curr->random = random_mem[i] == -1 ? nullptr :reverse_hash[random_mem[i]]; // store ptr to random node
+            curr= curr->next;
+        }
+        return dummy.next;
+
+    }
+
+    // need to associate order id, memory 
+    // first idea is to use a hashtable of memory address
+    Node3* copyRandomList3(Node3* head) {
+        // 1. a hashtable that has address of the original and the copy
+        // so after we make the copy we go back and we input the random address into the hashable to get the copy version and link the list
+        // dont need an intermident when we really need is a mapping from one address to another
+        // loop through and add to a hashtable with a key of address of old and address of new copy. 
+        // i loop through the list and store the memory from the hashtable into new linked list
+
+        unordered_map<Node3*, Node3*> hash;
+        hash[nullptr] = nullptr;
+        Node3 dummy{0};
+        auto* old_curr = head, *curr = &dummy;
+        // loop 1
+        while(old_curr){
+            
+            curr->next = new Node3(old_curr->val);// make new node
+            hash[old_curr] = curr->next; // store old hash
+            old_curr= old_curr->next; // traverse
+            curr = curr->next;
+        }
+  
+        // loop3
+        curr = dummy.next;
+        old_curr = head;
+        while(curr){
+            curr->random = hash[old_curr->random]; // store ptr to random node
+            curr= curr->next;
+            old_curr = old_curr->next;
+        }
+        return dummy.next;
+
+    }
+    // O(1) space 1 loop interweeve the the new nodes into the original list
+    // then go again and now at the curr node you make the curr->next->random = curr->random->next
+    //  because by interweaving you maintain order of the nodes so the copy node random is the next node from the curr node random
+    Node3* copyRandomList(Node3* head) {
+
+
+        Node3 dummy{0};
+        auto* old_curr = head;
+        // loop 1 // interweeve the new nodes so we maintain order of the linked list and can get the random ptr easily with no extra space
+        while(old_curr){
+            auto* tmp = old_curr->next; // store next node
+            old_curr->next = new Node3(old_curr->val);// make new node in the next of the curr node
+            old_curr->next->next = tmp; // make the new node point to remaining 
+            old_curr= tmp; // traverse to next original node
+        }
+  
+        // loop2 update randoms
+        old_curr = head;
+        while(old_curr){
+            // go to copy node and store in random ptr the next node of the original random ptr since its interweeved
+            if(old_curr->random) old_curr->next->random = old_curr->random->next;
+            old_curr = old_curr->next->next;
+        }
+
+        // loop3 interweeve and restore lists
+        old_curr = head;
+        auto* curr = &dummy;
+        while(old_curr){ // loop until last real node
+            auto* tmp = old_curr->next->next; // store remaining
+            curr->next = old_curr->next; // connect dummy of copy to copy nodes
+
+            old_curr->next = tmp; // reconnect list
+            old_curr = old_curr->next;
+            curr = curr->next;
+            
+        }
+        
+        return dummy.next;
+
+    }
+    struct ListNode5 {
+        int val;
+        ListNode5 *next;
+        ListNode5() : val(0), next(nullptr) {}
+        ListNode5(int x) : val(x), next(nullptr) {}
+        ListNode5(int x, ListNode5 *next) : val(x), next(next) {}
+    };
+    // loop once and get the length of list and have a pointer at tail
+    ListNode5* rotateRight(ListNode5* head, int k) {
+        if(head==nullptr) return head;
+        // get length of node and leave a pointer to tail
+        ListNode5* tail_ptr = head;
+        int n = 1;
+        while(tail_ptr->next){
+            ++n;
+            tail_ptr = tail_ptr->next;
+        }
+
+        // get correct number of rotations and new head is n-k
+        int rotate = k%n; // rotate is between 0 and n-1 so n will never be 0
+        if(rotate == 0){
+            return head;
+        }
+        int new_head_id = n - rotate;
+        // traverse from head to new head
+
+        ListNode5* curr = head;
+        for(int i = 0; i<new_head_id - 1;++i){ // go to prev node before new head
+            curr = curr->next;
+        }
+
+        // connect tail to head
+        tail_ptr->next = head;
+        //make the tail node connect to old head and make the node before new head point to null
+        ListNode5* new_head = curr->next;
+        curr->next = nullptr;
+        return new_head;
+    }

@@ -61,6 +61,9 @@ int main() {
         cout << "hash set is empty now!" << endl;
     }
 
+    unordered_set<char> hash(jewels.begin(), jewels.end()); // can pass into hash set iterators to add automaztically
+
+
 
    
 
