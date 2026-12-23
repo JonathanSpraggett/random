@@ -9,7 +9,7 @@ set(CMAKE_BUILD_TYPE Debug)
 #         -Wsign-conversion
 #         -Werror
 #     )
-set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 
@@ -21,6 +21,39 @@ add_executable(projects
 target_include_directories(projects PUBLIC include)
 target_compile_definitions(projects PUBLIC PROJECT_ROOT_DIR="${CMAKE_SOURCE_DIR}")
 
+option(ENABLE_SANITIZERS "Enable sanitizers" ON)
+
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+
+    # Compiler warnings
+    target_compile_options(projects PRIVATE
+        -Wall
+        -Wextra
+        -Wpedantic
+        -Wshadow
+        -Wconversion
+        -Wsign-conversion
+        -Wnon-virtual-dtor
+        -Wold-style-cast
+        -Wnull-dereference
+    )
+
+    # Sanitizers
+    if(ENABLE_SANITIZERS)
+        target_compile_options(projects PRIVATE
+            -fsanitize=address,undefined
+            -fno-omit-frame-pointer
+            -fno-sanitize-recover=all
+            -g
+            -O0
+        )
+
+        target_link_options(projects PRIVATE
+            -fsanitize=address,undefined
+        )
+    endif()
+
+endif()
 # target_compile_options(projects PRIVATE
 #     $<$<CONFIG:Debug>:-g -O0>
 # )

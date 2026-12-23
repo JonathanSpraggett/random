@@ -2899,3 +2899,666 @@ public:
         curr->next = nullptr;
         return new_head;
     }
+
+    class MovingAverage {
+    queue<int> data;
+    size_t window = 0;
+    double sum = 0;
+public:
+    MovingAverage(int size) : window{size} {
+        
+    }
+    
+    double next(int val) {
+        // add to queue and avg
+        sum += val;
+        data.push(val);
+
+        // when size is bigger then to window 
+        if(data.size() > window){
+            sum-= data.front();
+            data.pop();
+
+        }
+        return sum/data.size(); // divide by window size
+    }
+};
+    // find the coords of the gates and use them as starting locations.
+    // run bfs on each of the gate locations and overwrite the empty room
+    // if they have been rewritten before then comapre the room distance to the current step and
+    // if its all larger then stop this loop
+    //O(m^2*n^2)
+    void wallsAndGates2(vector<vector<int>>& rooms) {
+        int rows = rooms.size(), cols = rooms[0].size();
+
+        vector<pair<int,int>> gates;
+        // find gates
+        for(int row =0; row< rows; ++row){
+            for(int col = 0; col< cols;++col){
+                if(rooms[row][col] == 0){
+                    gates.push_back({row,col});
+                }
+            }
+        }
+        // up, down, left, right
+        array<int,4> vertical{-1, 1, 0,0};
+        array<int,4> horizontal {0,0, -1,1};
+
+        // bfs
+        for (const auto& gate: gates){
+            queue<pair<int,int>> que; // store all nodes which are waiting to be processed
+            int step = 1; // distance from root
+            que.push(gate); // push root into queue
+            
+            while(!que.empty()){
+                int curr_size = que.size(); // number of nodes in level
+                // go through all nodes in a level
+                for(int j = 0; j < curr_size; ++j){ 
+                    auto curr_node = que.front(); // copy top node
+                    que.pop(); // remove from queue
+
+                    // loop through neighbors
+                    for(int i = 0; i< vertical.size(); ++i){
+                        // next room
+                        int new_x = curr_node.first+horizontal[i];
+                        int new_y = curr_node.second+vertical[i];
+                        // check if its in bounds
+                        if(new_x < 0 || new_x>=rows || new_y < 0  || new_y>=cols ) continue;
+
+                        //check if its a valid room
+                        if(rooms[new_x][new_y] == 0 || rooms[new_x][new_y] == -1) continue;
+
+                        // only go to paths that we are shorter, otherwise prune
+                        if(step < rooms[new_x][new_y]){
+                            que.push({new_x,new_y}); // add to queue
+                            rooms[new_x][new_y] = step;
+                        }
+                        
+
+                    }
+                }
+                
+                 ++step; // inc distance from root after a level
+
+            }
+
+        }
+        
+    }
+
+    // find the coords of the gates and use them as starting locations for bfs.
+    // run bfs on each of the gate locations and overwrite the empty room at the same time
+    // can get O(mxn) by addign the gates as the first nodes and doing bfs from multiple points
+    // because bfs explores in order of steps from root we are guarenteed to be the shortest path
+    void wallsAndGates(vector<vector<int>>& rooms) {
+        int rows = rooms.size(), cols = rooms[0].size();
+
+        queue<pair<int,int>> que; // store all nodes which are waiting to be processed
+        // find gates
+        for(int row =0; row< rows; ++row){
+            for(int col = 0; col< cols;++col){
+                if(rooms[row][col] == 0){
+                    que.push({row,col});
+                }
+            }
+        }
+        // up, down, left, right
+        array<int,4> vertical{-1, 1, 0,0};
+        array<int,4> horizontal {0,0, -1,1};
+        
+        // bfs
+  
+        int step = 1; // distance from root
+            
+        while(!que.empty()){
+            int curr_size = que.size(); // number of nodes in level
+            // go through all nodes in a level
+            for(int j = 0; j < curr_size; ++j){ 
+                auto curr_node = que.front(); // copy top node
+                que.pop(); // remove from queue
+
+                // loop through neighbors to curr node
+                for(int i = 0; i< vertical.size(); ++i){
+                    // next room
+                    int new_x = curr_node.first+horizontal[i];
+                    int new_y = curr_node.second+vertical[i];
+                    // check if its in bounds
+                    if(new_x < 0 || new_x>=rows || new_y < 0  || new_y>=cols ) continue;
+
+                    //check if its a valid room
+                    if(rooms[new_x][new_y] == 0 || rooms[new_x][new_y] == -1) continue;
+
+                    // only go to paths that we are shorter, otherwise prune possible paths
+                    if(step < rooms[new_x][new_y]){
+                        que.push({new_x,new_y}); // add to queue
+                        rooms[new_x][new_y] = step;
+                    }
+                    
+
+                }
+            }
+            
+                ++step; // inc distance from root after a level
+
+        }
+
+    }
+    // go through the grid and store a coord to each island piece
+    // starting from the back do bfs on each island and store in a global visited set.  if a queue ends then a new island is found
+    // go through all the islands  until all have been visited and make sure to remove already visited islands
+    int numIslands2(vector<vector<char>>& grid) {
+
+        int rows = grid.size(), cols = grid[0].size();
+        int count = 0;
+        vector<pair<int,int>> islands;
+        for(int row = 0; row< rows;++row){
+            for(int col = 0; col< cols;++col){
+                if(grid[row][col] == '1'){
+                    islands.push_back({row,col});
+                }
+            }
+        }
+        vector<vector<bool>> visited(rows, vector<bool>(cols,false)); // 2d bool matrix of visited nodes set 2 false
+        // up, down, left, right
+        int dr[]{-1,1,0,0};
+        int dc[]{0,0,-1,1};
+        // go through all islands
+        while(!islands.empty()){
+            int row = islands.back().first, col = islands.back().second; // store coords
+            islands.pop_back(); // remove from vector
+            if(visited[row][col]) continue; // select a unique island
+            
+            visited[row][col] = true;
+            queue<pair<int,int>> que;
+            que.push({row,col}); // add currently island
+    
+            //bfs
+            while(!que.empty()){
+                // int curr_size = que.size();
+                // loop through all nodes in level
+                // for(int i = 0; i < curr_size; ++i){ // dont need this loop since i dont care fro distance
+                    // inside this loop or we wont actually pop the nodes from queue make it take a lot longer
+                    auto curr_node = que.front(); // copy top node
+                    que.pop(); // remove from queue
+                    // curr nodes neighbors
+                    for(int j = 0; j < 4; ++j){
+                        // get new coord
+                        int new_row = curr_node.first+dr[j];
+                        int new_col = curr_node.second+dc[j];
+
+                        // check bounds
+                        if(new_row < 0 || new_col < 0 || new_row >= rows || new_col >= cols) continue;
+
+                        // check if island and not visited
+                        if(grid[new_row][new_col] == '1' && !visited[new_row][new_col]){
+                            que.push({new_row,new_col}); // add to que
+                            visited[new_row][new_col] = true; // here not above or we ill constantly add duplicates
+                        }
+
+                    }
+                // }
+
+            }
+            ++count;
+            
+        }
+
+        return count;
+    }
+
+    // can get rid of the first loop by doing it as i traverse the grid, saves a lot of memory
+    // remove visited array   if a queue ends then a new island is found
+    // go through all the islands  until all have been visited and make sure to remove already visited islands
+    int numIslands3(vector<vector<char>>& grid) {
+
+        int rows = grid.size(), cols = grid[0].size();
+        int count = 0;
+        vector<vector<bool>> visited(rows, vector<bool>(cols,false)); // 2d bool matrix of visited nodes set 2 false
+
+        // up, down, left, right
+        int dr[]{-1,1,0,0};
+        int dc[]{0,0,-1,1};
+        for(int row = 0; row< rows;++row){
+            for(int col = 0; col< cols;++col){
+                // find an unvisited island
+                if(grid[row][col] == '1' && !visited[row][col]){
+                    // go through all islands                    
+                    visited[row][col] = true;
+                    queue<pair<int,int>> que;
+                    que.push({row,col}); // add currently island
+            
+                    //bfs
+                    while(!que.empty()){
+                        // int curr_size = que.size();
+                        // loop through all nodes in level
+                        // for(int i = 0; i < curr_size; ++i){ // dont need this loop since i dont care fro distance
+                        // inside this loop or we wont actually pop the nodes from queue make it take a lot longer
+                        auto curr_node = que.front(); // copy top node
+                        que.pop(); // remove from queue
+                        // curr nodes neighbors
+                        for(int j = 0; j < 4; ++j){
+                            // get new coord
+                            int new_row = curr_node.first+dr[j];
+                            int new_col = curr_node.second+dc[j];
+
+                            // check bounds
+                            if(new_row < 0 || new_col < 0 || new_row >= rows || new_col >= cols) continue;
+
+                            // check if island and not visited
+                            if(grid[new_row][new_col] == '1' && !visited[new_row][new_col]){
+                                que.push({new_row,new_col}); // add to que
+                                visited[new_row][new_col] = true; // here not above or we ill constantly add duplicates
+                            }
+
+                        }
+                    // }
+
+                    }
+                    ++count;
+                }
+                else{
+                    visited[row][col] = true;
+                }
+            }
+        }
+
+
+        return count;
+    }
+    // can get rid of the first loop by doing it as i traverse the grid, saves a lot of memory
+    // remove visited array by marking in place if a queue ends then a new island is found
+    // go through all the islands  until all have been visited and make sure to remove already visited islands
+    int numIslands(vector<vector<char>>& grid) {
+
+        int rows = grid.size(), cols = grid[0].size();
+        int count = 0;
+        queue<pair<int,int>> que; // outside since its empty everytime the bfs ends
+        // up, down, left, right
+        int dr[]{-1,1,0,0};
+        int dc[]{0,0,-1,1};
+        for(int row = 0; row< rows;++row){
+            for(int col = 0; col< cols;++col){
+                // find an unvisited island
+                if(grid[row][col] == '1'){
+                    // go through all islands                    
+                    que.push({row,col}); // add currently island
+                    grid[row][col] = '0'; // change to visited
+                    //bfs
+                    while(!que.empty()){
+                        // int curr_size = que.size();
+                        // loop through all nodes in level
+                        // for(int i = 0; i < curr_size; ++i){ // dont need this loop since i dont care fro distance
+                        // inside this loop or we wont actually pop the nodes from queue make it take a lot longer
+                        auto [r, c] = que.front(); // copy top node
+                        que.pop(); // remove from queue
+                        // curr nodes neighbors
+                        for(int j = 0; j < 4; ++j){
+                            // get new coord
+                            int new_row = r+dr[j];
+                            int new_col = c+dc[j];
+
+                            // check bounds
+                            if(new_row < 0 || new_col < 0 || new_row >= rows || new_col >= cols) continue;
+
+                            // check if island and not visited
+                            if(grid[new_row][new_col] == '1'){
+                                // que.push({new_row,new_col}); // add to que
+                                que.emplace(new_row,new_col); // better version
+                                grid[new_row][new_col] = '0';                            
+                            }
+
+                        }
+                    // }
+
+                    }
+                    ++count;
+                }
+            }
+        }
+
+
+        return count;
+    }
+    // seems straight forward, bfs with a for loop for all of the same level, 
+    // check if in a hashset, convert string to int then int to vector when evaulating next moves
+    int openLock3(vector<string>& deadends, string target) {
+        int goal = stoi(target);
+        // convert deadends to a hashset of ints
+        unordered_set<int> hash;
+        hash.reserve(deadends.size());
+
+        for(const auto& deadend: deadends){
+            hash.insert(stoi(deadend));
+        }
+
+        // edgecase check if init position is a deadend
+        if(hash.count(0) > 0) return -1;
+
+        // bfs to explore the possible states
+        queue<int> que;
+        int steps = 0;
+        que.push(0); // store root
+        hash.insert(0);
+        // possible moves on each lock
+        int moves[] = {1,-1};
+        vector<int> digits(4,0);
+        while(!que.empty()){ // continue while que not empty
+            int layer_size = que.size();
+    
+            // go through all nodes in que currently
+            for(int i = 0; i< layer_size;++i){
+                int curr = que.front();
+                que.pop(); // remove top
+
+                // check if target
+                if(curr == goal) {
+                    return steps;
+                }
+                
+                // get digits
+                int num = curr; // copy curr num
+                int count = 3; // last digit
+
+                // makes sure to overwrite previous digits
+                while(count!=-1){
+                    digits[count] = num%10; // gets last digit //121%10 = 1
+                    num/= 10; // removes last digit , rounds down // 121/10 = 12
+                    --count;
+                }
+                //go through all digits
+                for(int j = 0;j< 4;++j){
+                    for(const auto& move: moves){
+                        int tmp_digit = digits[j]; // save a copy of changed digit
+                        // modify digits to the next move
+                        digits[j] = (digits[j] +move)%10; // loop move
+                        if (digits[j] == -1) digits[j] = 9; // if neg go to 9
+
+                        int next_node = 0;
+                        // reconstruct number from digits
+                        for(const auto& digit: digits){
+                            next_node = next_node*10 + digit; 
+                        }
+                        digits[j] =  tmp_digit; // restore digit vector
+                        
+                        if(hash.count(next_node) <= 0 ){ // if not in dead ends or seen before
+                            hash.insert(next_node); // add to set
+                            que.push(next_node);
+                        }
+
+                    }
+                
+                }
+            }
+            ++steps;
+        }
+
+        return -1;
+
+    }
+    // remove the hash set with a 10000 array because we have a small set of possible combos
+    int openLock2(vector<string>& deadends, string target) {
+        int goal = stoi(target);
+        // convert deadends to a int array of all possible compo
+        bitset<10000> visited; 
+        // array<int,10000> fwd_visited{-1}; // store distance from root/ goal
+        // array<int,10000> back_visited{-1}; // store distance from root/ goal
+
+        for(const auto& deadend: deadends){
+            // visited[stoi(deadend)] = numeric_limits<int>::max(); // fill with a pos number
+            visited[stoi(deadend)] = 1; // fill with a pos number
+        }
+
+        // edgecase check if init position is a deadend
+        if(visited[0] > 0) return -1;
+
+        // bfs to explore the possible states
+        queue<int> que;
+        int steps = 0;
+        que.push(0); // store root
+        // que.push(goal);// store goal
+        visited[0] = 1;
+        // possible moves on each lock
+        int moves[] = {1,-1};
+        int places[] = {1000, 100,10,1};
+        while(!que.empty()){ // continue while que not empty
+            int layer_size = que.size();
+    
+            // go through all nodes in que currently
+            for(int i = 0; i< layer_size;++i){
+                int curr = que.front();
+                que.pop(); // remove top
+
+                // check if target
+                if(curr == goal) {
+                    return steps;
+                }
+         
+                //go through all digits
+                for(int j = 0;j< 4;++j){
+                    int digit = (curr/places[j])%10;  // gets digit of current lock 121/10 = 12%10 = 2
+
+                    for(const auto& move: moves){
+                        int next_node = 0;
+                        // special cases
+                        if(digit == 0 && move == -1){
+                            next_node = curr +places[j]*9; // 2045 + 900 = 2945
+
+                        }
+                        else if(digit == 9 && move == 1){
+                            next_node = curr - places[j]*9; // 2945 - 900 = 2945
+                        }
+                        else{
+                            next_node = curr + move*places[j];
+                        }
+                        if(visited[next_node] == 0){ // if not in dead ends or seen before
+                            visited[next_node] = 1; // add to set
+                            que.push(next_node);
+                        }
+
+                    }
+                
+                }
+            }
+            ++steps;
+        }
+
+        return -1;
+
+    }
+    // a single bfs loop for all current level nodes. 
+    // that checks if its a non visited node and returns the node if the node has been visited in the other search
+    int expandLayer(queue<int>& que, array<int,10000>&visited, const array<int,10000>& other_visited, const array<int,4> &places, const array<int,2> &moves){
+        static constexpr int UNVISITED = -2; // no magic numbers
+        int layer_size = que.size();
+        // go through all nodes in que currently
+        for(int i = 0; i< layer_size;++i){
+            int curr = que.front();
+            que.pop(); // remove top
+  
+            //go through all digits
+            for(int j = 0;j< 4;++j){
+                int digit = (curr/places[j])%10;  // gets digit of current lock 121/10 = 12%10 = 2
+
+                for(const auto& move: moves){
+                    int next_node = 0;
+                    // special cases
+                    if(digit == 0 && move == -1){
+                        next_node = curr +places[j]*9; // 2045 + 900 = 2945
+
+                    }
+                    else if(digit == 9 && move == 1){
+                        next_node = curr - places[j]*9; // 2945 - 900 = 2945
+                    }
+                    else{
+                        next_node = curr + move*places[j];
+                    }
+                        
+                    if(visited[next_node] ==UNVISITED){ // if not in dead ends or seen before
+                        visited[next_node] = visited[curr]+1; // add to set
+                        que.push(next_node);
+                        if(other_visited[next_node] >= 0) {// node been visited in other list, path connected
+                            return next_node;
+                        }
+                        
+                    }
+
+
+
+                }
+            
+            }
+        }
+        return -1;
+    }
+    // can do bidirectional bfs for faster reuslts
+    // remove the hash set with a 10000 array because we have a small set of possible combos
+    int openLockbi(vector<string>& deadends, string target) {
+        int goal = stoi(target);
+        // convert deadends to a int array of all possible compo
+        // -1 is deadend, -2 is not found, pos number is distance to start
+        static constexpr int UNVISITED = -2; // no magic numbers
+        static constexpr int BLOCKED = -1;
+        array<int,10000> fwd_visited; // store distance from root
+        fwd_visited.fill(UNVISITED);
+        array<int,10000> back_visited; // store distance from goal
+        back_visited.fill(UNVISITED);
+
+        
+        // needs to be distinc or will explore
+        for(const auto& deadend: deadends){
+            const int node = stoi(deadend);
+            fwd_visited[node] = BLOCKED; // fill with a pos number
+            back_visited[node] = BLOCKED; // fill with a pos number
+
+        }
+
+        // edgecase check if init position is a deadend
+        if(fwd_visited[0] == BLOCKED || back_visited[goal] == BLOCKED) return -1;
+        if(goal == 0) return 0;
+        // bi directional bfs to explore the possible states
+        // 2 visited, 2 ques 
+        queue<int> fwd_que,back_que;
+        fwd_que.push(0); // store root
+        back_que.push(goal);// store goal
+        fwd_visited[0] = 0;
+        back_visited[goal] = 0;
+
+        // possible moves on each lock
+        array<int,2> moves = {1,-1};
+        array<int,4> places = {1000, 100,10,1};
+        while(!fwd_que.empty() && !back_que.empty()){ // continue while que not empty
+            int result;
+            if(fwd_que.size() < back_que.size()){ // do the smaller queue first for faster exploration
+                result = expandLayer(fwd_que, fwd_visited,back_visited, places,moves);
+              
+            }
+            else{
+                result = expandLayer(back_que, back_visited, fwd_visited, places,moves);
+            }
+
+            if(result > -1){
+                return fwd_visited[result] + back_visited[result]; // distance from start 
+            }
+        }
+
+        return -1;
+
+    }
+    // distance from each lock to the goal state
+    int heuristic(int node, int goal, const array<int,4> &places){
+        int sum = 0;
+        for(int i = 0; i< 4;++i){
+            int curr_digit = (node/places[i])%10; // get digit
+            int goal_digit = (goal/places[i])%10; // get digit
+            int diff = abs(goal_digit - curr_digit);
+            sum += min(diff, 10 - diff);
+        }
+        return sum;
+        
+    }
+    // use astar
+    int openLock(vector<string>& deadends, string target) {
+        int goal = stoi(target);
+        // inf so we override it if found
+        static constexpr int UNVISITED = numeric_limits<int>::max(); // no magic numbers
+        static constexpr int BLOCKED = -1;
+        // convert deadends to a int array of all possible compo
+        array<int,10000> g_scores; // store distance from root
+        g_scores.fill(UNVISITED);
+        for(const auto& deadend: deadends){
+            // visited[stoi(deadend)] = numeric_limits<int>::max(); // fill with a pos number
+            g_scores[stoi(deadend)] = BLOCKED; // fill with a pos number
+        }
+
+        // edgecase check if init position is a deadend
+        if(g_scores[0] == BLOCKED) return -1;
+        
+        // astar to explore the possible states
+        // possible moves on each lock
+        constexpr array<int,2> moves = {1,-1};
+        constexpr array<int,4> places = {1000, 100,10,1};
+        // fscore, -gscore, node number 
+        // - g cause we want to explore larger g since they are farther from start and should be closer to goal
+        using heap_entry = tuple<int,int,int>; // tuple is order by index if ties
+        priority_queue<heap_entry, vector<heap_entry>, greater<heap_entry>> min_heap; // greater for min on top
+        // each element is a vector
+        min_heap.push({heuristic(0, goal, places), 0, 0}); // store root
+        g_scores[0] = 0;
+        
+        while(!min_heap.empty()){ // continue while min_heap not empty
+            
+                auto [f,neg_g, curr] = min_heap.top();
+                min_heap.pop(); // remove top
+
+                // lazy deletion 
+                // check if we overwrote the distance to node, 
+                // ie the path to this node has been replaced and this heap element is stale
+                // int old_f = g_scores[curr] + heuristic(curr, goal, places);
+                // if(f > old_f) continue; 
+
+                if(-neg_g != g_scores[curr]) continue; 
+
+                // check if target
+                if(curr == goal) {
+                    return g_scores[curr];
+                }
+
+                
+         
+                //go through all digits
+                for(int j = 0;j< 4;++j){
+                    int digit = (curr/places[j])%10;  // gets digit of current lock 121/10 = 12%10 = 2
+
+                    for(const auto& move: moves){
+                        int next_node = 0;
+                        // special cases
+                        if(digit == 0 && move == -1){
+                            next_node = curr +places[j]*9; // 2045 + 900 = 2945
+
+                        }
+                        else if(digit == 9 && move == 1){
+                            next_node = curr - places[j]*9; // 2945 - 900 = 2945
+                        }
+                        else{
+                            next_node = curr + move*places[j];
+                        }
+                        int new_g_score = g_scores[curr]+1;
+                        // compare path distance between 2 routes to the same node
+                        // only add if its lower distance
+                        // this makes sure that the result is optimal by only exploring better paths
+                        if(new_g_score < g_scores[next_node]){ 
+                            g_scores[next_node] = new_g_score; // inc distance from root
+                            int f = heuristic(next_node, goal, places)+new_g_score; // h+g
+                            min_heap.push({f, -new_g_score, next_node}); // store node
+
+                        }
+
+                    }
+                
+                }
+            
+        }
+
+        return -1;
+
+    }
